@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.lingrui.quiz.mapper.QuestionMapper">
+
+    <!-- 数据库列名是下划线，Java 字段是驼峰：靠这个 resultMap 对应 -->
+    <resultMap id="QuestionMap" type="com.lingrui.quiz.entity.Question">
+        <id property="id" column="id"/>
+        <result property="category" column="category"/>
+        <result property="content" column="content"/>
+        <result property="optionA" column="option_a"/>
+        <result property="optionB" column="option_b"/>
+        <result property="optionC" column="option_c"/>
+        <result property="optionD" column="option_d"/>
+        <result property="answer" column="answer"/>
+        <result property="isDelete" column="is_delete"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <!-- 逻辑删除以后，所有查询都得带上 is_delete = 0，否则"删了还能查到" -->
+    <sql id="columns">
+        id, category, content, option_a, option_b, option_c, option_d, answer, is_delete, created_at
+    </sql>
+
+    <!-- 动态 SQL：关键词 / 分类都可选，用 <where> 自动处理 AND 前缀 -->
+    <select id="findAll" resultMap="QuestionMap">
+        SELECT <include refid="columns"/>
+        FROM t_question
+        <where>
+            is_delete = 0
+            <if test="keyword != null and keyword != ''">
+                AND (content LIKE CONCAT('%', #{keyword}, '%')
+                     OR category LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">
+                AND category = #{category}
+            </if>
+        </where>
+        ORDER BY id
+    </select>
+
+    <select id="findById" resultMap="QuestionMap">
+        SELECT <include refid="columns"/> FROM t_question WHERE id = #{id} AND is_delete = 0
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_question (category, content, option_a, option_b, option_c, option_d, answer)
+        VALUES (#{category}, #{content}, #{optionA}, #{optionB}, #{optionC}, #{optionD}, #{answer})
+    </insert>
+
+    <update id="update">
+        UPDATE t_question
+        SET category = #{category},
+            content  = #{content},
+            option_a = #{optionA},
+            option_b = #{optionB},
+            option_c = #{optionC},
+            option_d = #{optionD},
+            answer   = #{answer}
+        WHERE id = #{id} AND is_delete = 0
+    </update>
+
+    <!-- 逻辑删除：标记位，数据留着 -->
+    <update id="logicDeleteById">
+        UPDATE t_question SET is_delete = 1 WHERE id = #{id} AND is_delete = 0
+    </update>
+
+    <select id="countByCategory" resultType="java.util.Map">
+        SELECT category AS category, COUNT(*) AS total
+        FROM t_question
+        WHERE is_delete = 0
+        GROUP BY category
+        ORDER BY total DESC
+    </select>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(*) FROM t_question WHERE is_delete = 0
+    </select>
+
+    <select id="countByKeyword" resultType="int">
+        SELECT COUNT(*) FROM t_question
+        WHERE is_delete = 0
+          AND (content LIKE CONCAT('%', #{keyword}, '%')
+               OR category LIKE CONCAT('%', #{keyword}, '%'))
+    </select>
+
+    <select id="selectPage" resultMap="QuestionMap">
+        SELECT <include refid="columns"/>
+        FROM t_question
+        WHERE is_delete = 0
+        ORDER BY id
+        LIMIT #{start}, #{pageSize}
+    </select>
+
+    <select id="selectPageByKeyword" resultMap="QuestionMap">
+        SELECT <include refid="columns"/>
+        FROM t_question
+        WHERE is_delete = 0
+          AND (content LIKE CONCAT('%', #{keyword}, '%')
+               OR category LIKE CONCAT('%', #{keyword}, '%'))
+        ORDER BY id
+        LIMIT #{start}, #{pageSize}
+    </select>
+
+    <!-- 多条件分页：题号精确、关键词模糊、分类精确，都可选 -->
+    <sql id="pageCondition">
+        <where>
+            is_delete = 0
+            <if test="id != null">
+                AND id = #{id}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (content LIKE CONCAT('%', #{keyword}, '%')
+                     OR category LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">
+                AND category = #{category}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPageByCondition" resultMap="QuestionMap">
+        SELECT <include refid="columns"/>
+        FROM t_question
+        <include refid="pageCondition"/>
+        ORDER BY id
+        LIMIT #{start}, #{pageSize}
+    </select>
+
+    <select id="countByCondition" resultType="int">
+        SELECT COUNT(*) FROM t_question
+        <include refid="pageCondition"/>
+    </select>
+
+</mapper>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 | 前端知识挑战</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="card">
+    <h1>前端知识挑战</h1>
+    <p class="hint">登录后开始答题，题目由后端随机抽 5 道</p>
+
+    <form id="login-form">
+      <label for="username">用户名</label>
+      <input id="username" name="username" autocomplete="username" required placeholder="请输入用户名">
+
+      <label for="password">密码</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="请输入密码">
+
+      <button type="submit" id="submit-btn">登 录</button>
+    </form>
+
+    <p class="msg" id="msg"></p>
+    <p class="foot">还没有账号？<a href="register.html">去注册</a></p>
+  </div>
+
+  <script type="module">
+    import { api, saveLogin, getToken } from './js/auth.js'
+
+    // 已经登录过就直接进答题页
+    if (getToken()) {
+      location.replace('quiz.html')
+    }
+
+    const form = document.getElementById('login-form')
+    const msg = document.getElementById('msg')
+    const btn = document.getElementById('submit-btn')
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault()
+      msg.className = 'msg'
+      msg.textContent = ''
+      btn.disabled = true
+
+      try {
+        const data = await api('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: form.username.value.trim(),
+            password: form.password.value
+          })
+        })
+        saveLogin(data)
+        // 管理员也能从用户端登录，但答题页才是这里的下一站
+        location.href = 'quiz.html'
+      } catch (err) {
+        msg.className = 'msg error'
+        msg.textContent = err.message
+      } finally {
+        btn.disabled = false
+      }
+    })
+  </script>
+</body>
+</html>

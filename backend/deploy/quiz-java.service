@@ -1,0 +1,24 @@
+[Unit]
+Description=quiz-java (Quiz 后端)
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+Type=simple
+User=quiz
+WorkingDirectory=/opt/quiz-java
+# 密钥从 /etc/quiz-java.env 读（root 600，不进仓库）：
+#   echo "QUIZ_JWT_SECRET=$(openssl rand -hex 32)" | sudo tee /etc/quiz-java.env
+#   sudo chmod 600 /etc/quiz-java.env
+EnvironmentFile=/etc/quiz-java.env
+ExecStart=/usr/bin/java -jar /opt/quiz-java/quiz-java-1.0.0.jar
+Restart=on-failure
+RestartSec=3
+SuccessExitStatus=143
+
+# 日志走 journald，用 journalctl -u quiz-java -f 看
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

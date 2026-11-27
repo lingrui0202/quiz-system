@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>注册 | 前端知识挑战</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="card">
+    <h1>创建账号</h1>
+    <p class="hint">注册后是普通用户，管理员可以在管理端看到你</p>
+
+    <form id="register-form">
+      <label for="username">用户名</label>
+      <input id="username" name="username" autocomplete="username" required minlength="2" maxlength="32" placeholder="2—32 个字符">
+
+      <label for="password">密码</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" required minlength="6" maxlength="32" placeholder="至少 6 位">
+
+      <label for="confirm">确认密码</label>
+      <input id="confirm" name="confirm" type="password" autocomplete="new-password" required placeholder="再输入一次">
+
+      <label for="email">邮箱（选填）</label>
+      <input id="email" name="email" type="email" placeholder="you@example.com">
+
+      <button type="submit" id="submit-btn">注 册</button>
+    </form>
+
+    <p class="msg" id="msg"></p>
+    <p class="foot">已有账号？<a href="login.html">去登录</a></p>
+  </div>
+
+  <script type="module">
+    import { api } from './js/auth.js'
+
+    const form = document.getElementById('register-form')
+    const msg = document.getElementById('msg')
+    const btn = document.getElementById('submit-btn')
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault()
+      msg.className = 'msg'
+      msg.textContent = ''
+
+      if (form.password.value !== form.confirm.value) {
+        msg.className = 'msg error'
+        msg.textContent = '两次输入的密码不一致'
+        return
+      }
+
+      btn.disabled = true
+      try {
+        await api('/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: form.username.value.trim(),
+            password: form.password.value,
+            email: form.email.value.trim() || null
+          })
+        })
+        msg.className = 'msg ok'
+        msg.textContent = '注册成功，正在跳到登录页…'
+        setTimeout(() => { location.href = 'login.html' }, 900)
+      } catch (err) {
+        msg.className = 'msg error'
+        msg.textContent = err.message
+      } finally {
+        btn.disabled = false
+      }
+    })
+  </script>
+</body>
+</html>

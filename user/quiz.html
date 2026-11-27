@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>答题 | 前端知识挑战</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="card wide">
+    <div class="topbar">
+      <span>前端知识挑战</span>
+      <span id="userbar"></span>
+    </div>
+
+    <div class="progress"><i id="bar"></i></div>
+
+    <!-- 答题区 -->
+    <section id="quiz-area">
+      <div class="q-meta" id="q-meta">第 1 / 5 题</div>
+      <h2 class="q-text" id="q-text">加载中…</h2>
+      <div class="options" id="options"></div>
+      <button id="next-btn" class="hidden">下一题</button>
+    </section>
+
+    <!-- 结果区 -->
+    <section id="result-area" class="result hidden">
+      <h2>答题结束</h2>
+      <p>你的得分</p>
+      <div class="score"><span id="score">0</span> / <span id="total">5</span></div>
+      <p class="msg" id="verdict"></p>
+      <div class="review">
+        <strong>逐题回顾</strong>
+        <ol id="review-list"></ol>
+      </div>
+      <button id="again-btn">再来一轮</button>
+    </section>
+
+    <p class="msg" id="msg"></p>
+  </div>
+
+  <script type="module">
+    import { api, requireLogin, renderUserBar, escapeHtml } from './js/auth.js'
+
+    const labels = ['A', 'B', 'C', 'D']
+    let questions = []
+    let index = 0
+    let score = 0
+    let picked = null
+    const answers = [] // 记录每题的作答，结果页回顾用
+
+    const el = {
+      meta: document.getElementById('q-meta'),
+      text: document.getElementById('q-text'),
+      options: document.getElementById('options'),
+      next: document.getElementById('next-btn'),
+      bar: document.getElementById('bar'),
+      quiz: document.getElementById('quiz-area'),
+      result: document.getElementById('result-area'),
+      score: document.getElementById('score'),
+      total: document.getElementById('total'),
+      verdict: document.getElementById('verdict'),
+      review: document.getElementById('review-list'),
+      again: document.getElementById('again-btn'),
+      msg: document.getElementById('msg')
+    }
+
+    async function start() {
+      el.msg.textContent = ''
+      el.quiz.classList.remove('hidden')
+      el.result.classList.add('hidden')
+      index = 0
+      score = 0
+      answers.length = 0
+      el.text.textContent = '加载题目…'
+      el.options.innerHTML = ''
+
+      try {
+        const data = await api('/questions/quiz?limit=5')
+        if (!data || data.length === 0) {
+          throw new Error('题库里还没有题目，请找管理员添加')
+        }
+        questions = data
+        render()
+      } catch (err) {
+        el.msg.className = 'msg error'
+        el.msg.textContent = err.message
+        el.text.textContent = ''
+      }
+    }
+
+    function render() {
+      const q = questions[index]
+      picked = null
+      el.meta.textContent = '第 ' + (index + 1) + ' / ' + questions.length + ' 题'
+      el.text.textContent = q.question
+      el.bar.style.width = ((index) / questions.length * 100) + '%'
+      el.next.classList.add('hidden')
+      el.options.innerHTML = ''
+
+      q.answers.forEach((a, i) => {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'option'
+        btn.innerHTML = '<span class="tag">' + labels[i] + '</span><span>' + escapeHtml(a.text) + '</span>'
+        btn.addEventListener('click', () => choose(btn, a, i))
+        el.options.appendChild(btn)
+      })
+    }
+
+    function choose(btn, answer, i) {
+      if (picked !== null) return
+      picked = i
+
+      const q = questions[index]
+      const isRight = answer.correct
+      if (isRight) score++
+
+      // 标出对错：选中的标绿/红，同时把正确项标绿
+      Array.from(el.options.children).forEach((node, idx) => {
+        const item = q.answers[idx]
+        if (item.correct) node.classList.add('correct')
+        else if (idx === i) node.classList.add('wrong')
+        node.disabled = true
+      })
+
+      answers.push({
+        question: q.question,
+        chosen: q.answers[i].text,
+        correct: q.answers.find(a => a.correct).text,
+        right: isRight
+      })
+
+      el.next.classList.remove('hidden')
+      el.next.textContent = index + 1 < questions.length ? '下一题' : '看结果'
+    }
+
+    el.next.addEventListener('click', () => {
+      index++
+      if (index < questions.length) {
+        render()
+      } else {
+        finish()
+      }
+    })
+
+    function finish() {
+      el.bar.style.width = '100%'
+      el.quiz.classList.add('hidden')
+      el.result.classList.remove('hidden')
+      el.score.textContent = score
+      el.total.textContent = questions.length
+
+      const rate = score / questions.length
+      el.verdict.className = 'msg ' + (rate >= 0.6 ? 'ok' : 'error')
+      el.verdict.textContent = rate === 1 ? '全对，前端基础很扎实。'
+        : rate >= 0.6 ? '及格了，错的题看一遍回顾。'
+        : '还得多练，下面把错题列出来了。'
+
+      el.review.innerHTML = answers.map((a, i) => {
+        return '<li><strong>Q' + (i + 1) + ' ' + escapeHtml(a.question) + '</strong><br>'
+          + '你的答案：' + escapeHtml(a.chosen) + (a.right ? ' ✅' : ' ❌')
+          + (a.right ? '' : '　正确答案：' + escapeHtml(a.correct))
+          + '</li>'
+      }).join('')
+    }
+
+    el.again.addEventListener('click', start)
+
+    // 初始化放最后：上面 el 和函数都定义完了，避免暂时性死区
+    if (requireLogin()) {
+      renderUserBar('userbar')
+      start()
+    }
+  </script>
+</body>
+</html>
